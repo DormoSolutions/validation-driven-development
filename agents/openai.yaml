@@ -1,0 +1,4 @@
+interface:
+  display_name: "Validation-Driven Development"
+  short_description: "Design TypeScript contracts before implementation"
+  default_prompt: "Use $validation-driven-development to design this TypeScript feature from validated contracts before implementation."
