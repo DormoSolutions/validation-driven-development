@@ -13,6 +13,7 @@ Use these patterns selectively. Match the repository's installed Zod version ins
 - [Choose unknown-key behavior](#choose-unknown-key-behavior)
 - [Use brands only when confusion is costly](#use-brands-only-when-confusion-is-costly)
 - [Validate outputs](#validate-outputs)
+- [Derive every layer from one contract](#derive-every-layer-from-one-contract)
 - [Map validation failures](#map-validation-failures)
 - [Keep compiler guarantees strong](#keep-compiler-guarantees-strong)
 - [Avoid common failure patterns](#avoid-common-failure-patterns)
@@ -237,6 +238,40 @@ function toPublicAccount(account: Account) {
 ```
 
 Never serialize an entire persistence or domain object and rely on a consumer to hide fields.
+
+## Derive every layer from one contract
+
+Export each contract from a single module that client, server, and persistence adapters import:
+
+```ts
+// contracts/widget.ts
+import * as z from "zod";
+
+export const WidgetSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  visibility: z.enum(["private", "shared"]),
+});
+
+export type Widget = z.output<typeof WidgetSchema>;
+```
+
+The client validates forms with the input schema and parses responses with the output schema. The server parses requests with the same objects. Do not re-declare the shape in any layer.
+
+Do not generate the database schema from the contract, but where the ORM accepts a type parameter for a column or model, plug in the inferred type instead of a handwritten one (syntax varies by ORM):
+
+```ts
+visibility: text("visibility").$type<Widget["visibility"]>(),
+```
+
+Add a conformance check so the build breaks when an adapter row type drifts from the contract:
+
+```ts
+type AssertAssignable<T extends U, U> = T;
+type _WidgetRowMatches = AssertAssignable<WidgetRow, Widget>;
+```
+
+The check catches drift at compile time. Keep re-parsing external reads: the compiler cannot see drift that happens outside the type system, such as another writer or a manual migration.
 
 ## Map validation failures
 

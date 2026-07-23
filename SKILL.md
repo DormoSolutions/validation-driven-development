@@ -1,6 +1,6 @@
 ---
 name: validation-driven-development
-description: Design and implement TypeScript systems from executable Zod contracts before choosing frameworks, transports, databases, or ORMs. Use when starting or reshaping a TypeScript feature, defining client-server or service boundaries, modeling domain data and invariants, replacing duplicated handwritten types with schema inference, planning validation and security controls, reviewing unsafe boundary handling, or evolving a data contract without coupling it to persistence.
+description: Design and implement TypeScript systems from executable Zod contracts before choosing frameworks, transports, databases, or ORMs. Use when starting or reshaping a TypeScript feature, defining client-server or service boundaries, modeling domain data and invariants, replacing duplicated handwritten types with schema inference, establishing end-to-end type safety from one schema shared across frontend, backend, and ORM, planning validation and security controls, reviewing unsafe boundary handling, or evolving a data contract without coupling it to persistence.
 ---
 
 # Validation-Driven Development
@@ -8,6 +8,8 @@ description: Design and implement TypeScript systems from executable Zod contrac
 Treat validated meaning—not a database row, wire payload, UI model, or framework—as the durable center of the system. Establish requirements, trust boundaries, invariants, security decisions, and executable contracts before implementing adapters.
 
 Do not equate validation with “add Zod to a handler.” Use Zod as the runtime anchor for data contracts, TypeScript as the compile-time projection of parsed data, and adapters as replaceable translations to transports and persistence.
+
+Why this pays: TypeScript types are erased before runtime; schemas survive. Once the validation code exists, the types are free through inference — and when client, server, and ORM adapters import the same contract, one source of truth types the entire stack. The compiler catches cross-layer drift before you ship; the same schema rejects bad data in production.
 
 ## Apply the non-negotiable principles
 
@@ -21,11 +23,13 @@ Do not equate validation with “add Zod to a handler.” Use Zod as the runtime
 8. Enforce critical invariants again where failure can still occur: authorization logic, database constraints, transactions, and external-service checks.
 9. Treat schema changes as product and compatibility decisions, not local refactors.
 10. Prefer explicit, small contracts over generic schema factories and elaborate type machinery.
+11. Derive client, server, and — wherever the tool allows — persistence-adapter types from the same imported contract module. A contract that exists in two copies is two contracts.
 
 ## Choose the operating mode
 
 - **Design a new capability:** run the complete workflow before feature implementation.
 - **Change an existing capability:** inspect current payloads, callers, schemas, persistence mappings, and tests first; migrate contracts incrementally.
+- **Make a small contract change:** extend the shared schema, let inference propagate to every importing layer, parse at the affected boundary, and re-check adapter conformance. Reserve the full workflow for new capabilities and reshaped boundaries.
 - **Review or diagnose:** map boundaries and report contract gaps without changing implementation unless the user asks for fixes.
 - **Prototype:** label the work disposable and record every unvalidated assumption. Do not silently promote the prototype to production.
 
@@ -189,6 +193,18 @@ Classify each schema change as compatible, conditionally compatible, or breaking
 Keep old and new contracts side by side when consumers cannot move atomically. Translate at adapters, test both versions, migrate data separately, observe usage, and remove the old contract only after its support window closes.
 
 Read [security-and-evolution.md](references/security-and-evolution.md) before changing a published or persisted contract.
+
+## Share one contract across layers
+
+A same-language stack is what makes end-to-end enforcement possible: frontend, backend, and ORM adapters can all import one schema module, and the compiler flags any layer that drifts from it before shipping.
+
+- Export each contract from one importable location every layer can reach, such as a shared package or module.
+- Reuse input schemas for client-side form validation and output schemas to parse responses. The server parses with the same objects. Never re-declare the shape locally.
+- Keep the database schema adapter-owned; stored records may carry fields the application does not model. Where the ORM accepts a type parameter for a column or model, supply the schema-inferred type instead of a handwritten one.
+- Add a compile-time conformance check between adapter row types and contract output types so ORM drift breaks the build.
+- Any wiring — direct shared imports, typed RPC, or generated clients — is acceptable when every layer's types trace back to the same schema, never to a copy.
+
+See [contract-patterns.md](references/contract-patterns.md) for the sharing and conformance patterns.
 
 ## Keep TypeScript honest
 

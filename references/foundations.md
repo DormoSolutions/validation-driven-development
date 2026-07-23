@@ -50,3 +50,5 @@ Preserve these choices when updating the skill:
 - Separate structural, semantic, authorization, transactional, and persistence enforcement.
 - Prefer capability contracts over one shared entity representation.
 - Permit code generation only as an aid whose gaps are explicitly verified.
+- Require client, server, and ORM adapter types to derive from one imported contract module, never a copy.
+- Motivate schema-first work through type erasure: inferred types are free once validation exists, and the schema keeps enforcing at runtime.
